@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Synthetic brain MRI lesions drawn by the PathoDraw generator. None of these are patients.">
+<title>This Pathology Does Not Exist</title>
+<style>
+/* Layout: a single draw card. Title, then a black light-box with three orthogonal planes, then the generator's record of the draw.
+   Palette and type follow the PathoDraw README figures: GitHub's dark canvas, the figures' task colors, their lesion-outline green,
+   PathoDraw's prediction pink; type is GitHub's own system font stack, so the page reads like the repo. Dark first, light variant from GitHub light. */
+:root {
+  --bg: #0d1117;          /* figure background = GitHub dark canvas */
+  --card: #161b22;
+  --ink: #e6edf3;
+  --muted: #8b949e;
+  --rule: #30363d;
+  --accent: #c274b1;      /* PathoDraw's prediction pink */
+  --accent-ink: #0d1117;
+  --select: #7497c1;      /* the figures' Detection blue */
+  --select-ink: #0d1117;
+  --box: #000000;         /* the light-box stays black in both themes: these are MR images */
+  --chip: #2a1a27;
+  --display: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ffffff; --card: #f6f8fa; --ink: #1f2328; --muted: #59636e; --rule: #d0d7de;
+    --accent: #a2508f; --accent-ink: #ffffff; --select: #3d6a9e; --select-ink: #ffffff; --box: #000000; --chip: #f3e6f0; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #ffffff; --card: #f6f8fa; --ink: #1f2328; --muted: #59636e; --rule: #d0d7de;
+  --accent: #a2508f; --accent-ink: #ffffff; --select: #3d6a9e; --select-ink: #ffffff; --box: #000000; --chip: #f3e6f0; color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 40px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(24px, 4.2vw, 38px); letter-spacing: -0.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
+.eyebrow { font-family: var(--mono); font-size: 13px; color: var(--select); margin: 0 0 6px; }
+h1 em { font-style: normal; color: var(--accent); }
+.specno { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.04em; white-space: nowrap; }
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+.box { background: var(--box); padding: 14px; }
+.stage { position: relative; width: 100%; }
+.stage img { display: block; width: 100%; height: auto; image-rendering: auto; }
+.stage .ov { position: absolute; inset: 0; }
+.planes { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 14px 0; background: var(--box); }
+.planes span { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #8b949e; padding-bottom: 10px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px; border-top: 1px solid var(--rule); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.seg button { font: 500 14px var(--body); color: var(--ink); background: transparent; border: 0; padding: 8px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); }
+.seg button sub { font-size: 0.72em; line-height: 0; }
+.segwrap { display: inline-flex; align-items: center; gap: 10px; }
+[hidden] { display: none !important; }   /* .stage img sets display:block, which would otherwise override the hidden attribute */
+.realwrap { position: relative; overflow: hidden; width: 100%; }
+.realwrap .sprite { display: block; width: 100%; height: auto; }
+.seglabel { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--accent); width: 16px; height: 16px; }
+.next { font: 700 15px var(--display); letter-spacing: 0; color: var(--accent-ink); background: var(--accent); border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+button:focus-visible, .toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.record { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
+.record div { padding: 12px 14px; border-right: 1px solid var(--rule); min-width: 0; }
+.record div:last-child { border-right: 0; }
+.record dt { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.record dd { margin: 2px 0 0; font-family: var(--mono); font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.about { width: 100%; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+.about p { margin: 0; }
+.about a { color: var(--select); text-underline-offset: 2px; }
+.about a:hover { color: var(--ink); }
+.about code, .extra code { font-family: var(--mono); font-size: 0.95em; }
+.extra { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 14px; }
+.extra h2 { margin: 0; font: 700 16px var(--display); color: var(--ink); }
+.extra p { margin: 0; }
+.extra a { color: var(--select); text-underline-offset: 2px; }
+.extra a:hover { color: var(--ink); }
+.extra a:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; border-radius: 2px; }
+.bib { margin: 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; color: var(--ink); white-space: pre; }
+.about a:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; border-radius: 2px; }
+.about strong { color: var(--ink); font-weight: 500; }
+kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--ink); }
+@media (max-width: 560px) { .next { margin-left: 0; width: 100%; } .planes span { font-size: 10px; } }
+@media (prefers-reduced-motion: no-preference) { .stage img { transition: opacity 120ms ease; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div><h1>This pathology <em>does not exist</em></h1></div>
+    <span class="specno" id="specno">Draw 0000 · 1 of 100</span>
+  </header>
+
+  <section class="card" aria-label="Synthetic scan">
+    <div class="planes" aria-hidden="true"><span>Axial</span><span>Coronal</span><span>Sagittal</span></div>
+    <div class="box">
+      <div class="stage">
+        <img id="img" alt="Three orthogonal slices of a synthetic brain scan through the drawn lesion">
+        <div id="realwrap" class="realwrap" hidden><img id="real" class="sprite" alt="The same slices with a fixed, realistic contrast"></div>
+        <img id="ov" class="ov" alt="">
+      </div>
+    </div>
+    <div class="controls">
+      <div class="segwrap">
+        <span class="seglabel" id="seglabel">Rendering</span>
+        <div class="seg" role="group" aria-labelledby="seglabel">
+          <button id="b-control" type="button" aria-pressed="false">Control</button>
+          <button id="b-path" type="button" aria-pressed="true">Pathology</button>
+        </div>
+      </div>
+      <div class="segwrap">
+        <span class="seglabel" id="conlabel">Contrast</span>
+        <div class="seg" role="group" aria-labelledby="conlabel">
+          <button id="k-T1" type="button" aria-pressed="true">T<sub>1</sub>w</button>
+          <button id="k-T2" type="button" aria-pressed="false">T<sub>2</sub>w</button>
+          <button id="k-FLAIR" type="button" aria-pressed="false">FLAIR</button>
+          <button id="k-rand" type="button" aria-pressed="false">Random</button>
+        </div>
+      </div>
+      <label class="toggle"><input id="outline" type="checkbox" checked> Lesion outline</label>
+      <button class="next" id="next" type="button">Redraw</button>
+    </div>
+    <dl class="record" id="record"></dl>
+  </section>
+
+  <div class="about">
+    <p>Every image was rendered by the <a href="https://github.com/agr78/Pathology-Randomizer" target="_blank" rel="noopener"><code>PathoDraw</code></a> generator, none are patients. Anatomy is sourced from <a href="https://www.humanconnectome.org/" target="_blank" rel="noopener">Human Connectome Project</a> label maps. A random contrast, a bias field, noise, resolution, and a synthetic lesion drawn by one or more pathology primitives. The control rendering is the same draw without the lesion.</p>
+    <p>The green outline marks where the pathology rendering visibly differs from the control rendering around the lesion and may be accompanied by mass effect. Synthetic images for demonstration only.</p>
+    <p><kbd>Space</kbd> redraw, <kbd>C</kbd> control rendering, <kbd>O</kbd> outline.</p>
+  </div>
+  <section class="extra" aria-labelledby="bibtex-h">
+    <h2 id="bibtex-h">BibTeX</h2>
+    <pre class="bib"><code>@article{roberts2026pathodraw,
+  title   = {<a href="https://arxiv.org/abs/2611.21975" target="_blank" rel="noopener">Pathology Randomization for Synthetic Priors and Zero-Shot Detection</a>},
+  author  = {Roberts, Alexandra G. and Hossain, Tonmoy and Olchanyi, Mark and Brandst{\&quot;a}tter, Stefan and Williams Ramirez, Jonathan and Lawry Aguila, Ana and Rosen, Matthew and Sorby-Adams, Annabel and Kimberly, W. Taylor and Iglesias, Juan Eugenio},
+  journal = {arXiv preprint arXiv:2611.21975},
+  year    = {2026}
+}</code></pre>
+  </section>
+  <section class="extra" aria-labelledby="contact-h">
+    <h2 id="contact-h">Contact</h2>
+    <p>Please direct questions to <a href="https://alexandragroberts.com" target="_blank" rel="noopener">Alexandra G. Roberts</a> at <a href="mailto:aroberts34@mgh.harvard.edu">aroberts34@mgh.harvard.edu</a>.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let specs = [], idx = 0, control = false, contrast = "T1";
+  const ROW = { T1: 0, T2: 2, FLAIR: 4 };
+  const labelMode = (m) => m.replace(/\+/g, " + ");
+  function render() {
+    const s = specs[idx]; if (!s) return;
+    const rand = contrast === "rand";
+    $("img").hidden = !rand; $("realwrap").hidden = rand;
+    if (rand) { $("img").src = `img/${s.id}_${control ? "control" : "pathology"}.jpg`; }
+    else {
+      const r = ROW[contrast] + (control ? 0 : 1), sp = $("real");
+      sp.src = `img/${s.id}_real.jpg`;
+      const fit = () => { if (!sp.naturalWidth) return; $("realwrap").style.aspectRatio = `${sp.naturalWidth} / ${sp.naturalHeight / 6}`; sp.style.transform = `translateY(${-r * 100 / 6}%)`; };
+      if (sp.complete) fit(); sp.onload = fit;
+    }
+    ["rand", "T1", "T2", "FLAIR"].forEach((k) => $(`k-${k}`).setAttribute("aria-pressed", String(contrast === k)));
+    $("ov").src = `img/${s.id}_outline.png`;
+    $("ov").hidden = !$("outline").checked;
+    $("b-control").setAttribute("aria-pressed", String(control));
+    $("b-path").setAttribute("aria-pressed", String(!control));
+    $("specno").textContent = `Draw ${s.id} · ${idx + 1} of ${specs.length}`;
+    const rows = [
+      ["Primitive", labelMode(s.mode)],
+      ["Lesion volume", `${s.volume_ml.toFixed(1)} mL`],
+      ["Polarity", s.polarity === "bright" ? "Bright" : "Dark"],
+      ["Region of interest", s.host],
+    ];
+    $("record").innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+    if (location.hash !== `#s-${s.id}`) history.replaceState(null, "", `#s-${s.id}`);
+  }
+  function another() {
+    if (specs.length < 2) return;
+    let j; do { j = Math.floor(Math.random() * specs.length); } while (j === idx);
+    idx = j; control = false; render();
+  }
+  function fromHash() {
+    const m = /^#s-([a-z0-9]{4})$/.exec(location.hash); if (!m) return false;
+    const j = specs.findIndex((s) => s.id === m[1]); if (j < 0) return false;
+    idx = j; render(); return true;
+  }
+  $("next").addEventListener("click", another);
+  $("b-control").addEventListener("click", () => { control = true; render(); });
+  $("b-path").addEventListener("click", () => { control = false; render(); });
+  $("outline").addEventListener("change", render);
+  ["rand", "T1", "T2", "FLAIR"].forEach((k) => $(`k-${k}`).addEventListener("click", () => { contrast = k; render(); }));
+  window.addEventListener("hashchange", fromHash);
+  document.addEventListener("keydown", (e) => {
+    if (e.target && /INPUT|BUTTON/.test(e.target.tagName) && e.key === " ") return;
+    if (e.key === " ") { e.preventDefault(); another(); }
+    else if (e.key === "c" || e.key === "C") { control = !control; render(); }
+    else if (e.key === "o" || e.key === "O") { $("outline").checked = !$("outline").checked; render(); }
+  });
+  fetch("specimens.json").then((r) => r.json()).then((d) => {
+    specs = d;
+    if (!fromHash()) { idx = Math.floor(Math.random() * specs.length); render(); }
+  }).catch(() => { $("specno").textContent = "Could not load the draws. Reload the page to try again."; });
+})();
+</script>
+
+</body>
+</html>

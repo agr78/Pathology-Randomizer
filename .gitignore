@@ -18,5 +18,4 @@ subjects.txt
 AGENTS.md
 
 docs/
-CVPR_2027_Overleaf/
 !weights/*.pth
