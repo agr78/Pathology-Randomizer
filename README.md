@@ -57,7 +57,7 @@ python train_downstream.py --register --pathology_prob 0.5 --init_from /path/to/
   --steps 100000 --affine_prealign fit --prealign_iters 300 --smooth_on displacement --tag reg_s1
 ```
 
-**Infer** with the pretrained weights:
+**Evaluate** the pretrained weights on the benchmarks:
 
 ```
 python compare_datasets.py --dataset ATLAS --mask --checkpoint_path weights/pathodraw_detector_s1_500k_ema.pth --single_model
@@ -66,9 +66,18 @@ python compare_datasets.py --dataset BraTS2023-GLI --modality FLAIR --target 1 2
 
 The three reported models are under `weights/`: `pathodraw_detector_s1_500k_ema.pth`, `pathodraw_superres_s1_200k.pth` and `pathodraw_register_s1_100k.pth`.
 
+**Detect** lesions on any NIfTI scan, any contrast, orientation or voxel size, with
+
+```
+python infer.py scan.nii.gz --out_dir maps
+python infer.py /path/to/scans --out_dir maps
+python infer.py /path/to/healthy_scans --out_dir ref --calibrate 1.0
+```
+
 ## Publications
 
-Alexandra G. Roberts, Tonmoy Hossain, Mark Olchanyi, Stefan Brandstätter, Jonathan Williams Ramirez, Ana Lawry Aguila, Matthew Rosen, Annabel Sorby-Adams, W. Taylor Kimberly and Juan Eugenio Iglesias, *Pathology Randomization for Synthetic Priors and Zero-Shot Detection*, [arXiv:2611.21975](https://arxiv.org/abs/2611.21975), 2026.
+If this code is used, please cite the following:
+> [arXiv:2611.21975](https://arxiv.org/abs/2611.21975): A. G. Roberts et al., "Pathology Randomization for Synthetic Priors and Zero-Shot Detection," 2026.
 
 ## BibTex
 
